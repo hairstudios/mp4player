@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pemutar Video Kustom Responsif</title>
+    <!-- Memuat Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <!-- Memuat Bootstrap Icons (Baru) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Memuat Font Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+            padding-top: 20px;
+            padding-bottom: 20px;
+        }
+
+        /* Kontainer Fokus */
+        .player-focus-container {
+            max-width: 768px; 
+            margin: 0 auto;
+            width: 100%;
+            padding: 0 15px; /* Padding untuk mobile */
+        }
+
+        .video-player-area {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%; /* Rasio aspek 16:9 */
+            background-color: #000;
+            border-radius: 1rem; /* Sudut lebih bulat */
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); /* Bayangan yang lebih dalam */
+        }
+
+        .video-player-area video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+        }
+
+        .placeholder-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.85);
+            color: #fff;
+            text-align: center;
+            padding: 1rem;
+        }
+
+        /* Styling untuk daftar video responsive wrap (Menggunakan Flex Wrap) */
+        #playlist-horizontal {
+            display: flex;
+            flex-wrap: wrap; /* Tombol episode akan melompat ke baris baru */
+            justify-content: center; /* Menengahkan tombol episode secara horizontal */
+            padding-bottom: 0.5rem;
+            gap: 10px;
+        }
+        
+        /* Gaya dasar tombol episode */
+        .video-item {
+            flex-shrink: 0; 
+            cursor: pointer;
+            width: 60px; /* Lebih kecil dan kompak */
+            height: 60px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.5rem; 
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        /* Gaya ketika tombol sedang aktif (diputar) */
+        .video-item.active {
+            border-color: var(--bs-primary) !important; 
+            background-color: var(--bs-primary) !important;
+            color: white !important;
+            transform: scale(1.05);
+        }
+        
+        /* Gaya ketika tombol sudah diklik (mempertahankan warna ungu) */
+        .video-item.clicked-episode {
+            background-color: var(--bs-purple) !important;
+            border-color: var(--bs-purple) !important;
+            color: white !important; 
+        }
+
+        /* Gaya tombol grup kustom (Gaya yang lebih terstruktur dengan Bootstrap Button Group) */
+        .btn-icon-group {
+            font-size: 1.25rem;
+            width: 45px; /* Ukuran tombol di dalam grup */
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s ease;
+            /* Border radius dihilangkan karena diatur di HTML (rounded-start-pill/rounded-end-pill) */
+        }
+        
+        .btn-icon-group:hover {
+            transform: translateY(-2px);
+        }
+        
+        /* Gaya untuk tombol Play/Pause utama (tetap besar dan bulat) */
+        #play-pause.btn-lg-primary {
+            font-size: 2rem;
+            width: 70px;
+            height: 70px;
+            border-radius: 50% !important; /* Memastikan Play/Pause bulat sempurna */
+        }
+        
+    </style>
+</head>
+<body class="bg-light" data-bs-theme="light">
+    <div class="player-focus-container">
+
+        <!-- Wadah Utama Pemutar Video -->
+        <div class="card border-0 rounded-4 shadow-lg">
+            
+            <!-- Header (Toggle Mode dan Judul) -->
+            <div class="card-body p-4 pb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h1 id="video-title" class="fs-4 fw-bold text-truncate">
+                        Tidak Ada Video yang Dimuat
+                    </h1>
+                    <button id="theme-toggle" class="btn btn-light shadow-sm rounded-circle p-2">
+                        <!-- Icon Bootstrap: Bulan (Dark Mode) / Matahari (Light Mode) -->
+                        <i id="moon-icon" class="bi bi-moon-fill" style="display: none; font-size: 1.2rem;"></i>
+                        <i id="sun-icon" class="bi bi-sun-fill" style="font-size: 1.2rem;"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Area Pemutar Video -->
+            <div class="px-4 pb-3">
+                <div id="video-area" class="video-player-area">
+                    <video id="video-player" style="display: none;"></video>
+                    
+                    <!-- Overlay Placeholder -->
+                    <div id="placeholder" class="placeholder-overlay">
+                        <i class="bi bi-camera-video-fill mb-4" style="font-size: 4rem;"></i>
+                        <p class="fs-5 fw-semibold mb-3">Ketuk untuk Memuat Video</p>
+                        <button id="browse-button-overlay" class="btn btn-primary btn-lg rounded-pill shadow-lg">
+                            Pilih File Video
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+<!-- Custom Controls Area (Menggunakan Bootstrap Button Group) -->
+            <div class="card-body pt-0 pb-4 px-4">
+                <div id="custom-controls" class="d-flex justify-content-center align-items-center" style="display: none;">
+                    
+                    <!-- Grup Kontrol Kiri: Skip Backward & Stop -->
+                    <div class="btn-group me-3" role="group" aria-label="Kontrol Kiri">
+                        <!-- Tombol Stop (gunakan bi-stop-fill) -->
+                        <button id="stop-video" class="btn btn-outline-danger btn-icon-group">
+                            <i class="bi bi-stop-fill"></i>
+                        </button>
+                        
+                         <!-- Tombol Skip Backward 5s (gunakan bi-arrow-counterclockwise) -->
+                        <button id="skip-backward" class="btn btn-outline-danger btn-icon-group">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+
+                    </div>
+
+                    <!-- Play/Pause (Paling Besar) -->
+                    <button id="play-pause" class="btn btn-primary btn-lg-primary shadow-lg rounded-circle">
+                        <!-- Play Icon -->
+                        <i id="play-icon" class="bi bi-play-fill"></i>
+                        <!-- Pause Icon -->
+                        <i id="pause-icon" class="bi bi-pause-fill" style="display:none;"></i>
+                    </button>
+
+                    <!-- Grup Kontrol Kanan: Skip Forward & Full Screen -->
+                    <div class="btn-group ms-3" role="group" aria-label="Kontrol Kanan">
+                        <!-- Tombol Skip Forward 5s (gunakan bi-arrow-clockwise) -->
+                        <button id="skip-forward" class="btn btn-outline-danger btn-icon-group">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+
+                        <!-- Tombol Full Screen (gunakan bi-fullscreen) -->
+                        <button id="fullscreen" class="btn btn-outline-danger btn-icon-group">
+                            <i class="bi bi-fullscreen"></i>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Input File Tersembunyi -->
+            <input type="file" id="video-file-input" accept="video/*" multiple class="d-none">
+
+            <!-- Daftar Video Horizontal (Playlist) -->
+            <div class="card-body p-4 pt-0">
+                <h2 class="fs-5 fw-semibold mb-3">Episode (<span id="video-count">0</span>)</h2>
+                <!-- Tambahkan padding-bottom 15px untuk ruang scroll -->
+                <div id="playlist-horizontal" class="pb-3">
+                    <p id="empty-message" class="text-muted fst-italic">Tambahkan video untuk membuat daftar putar.</p>
+                </div>
+            </div>
+            
+        </div>
+        
+    </div>
+
+    <!-- Memuat Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+
+    <script>
+        // === KONSTANTA & VARIABEL GLOBAL ===
+        const $ = selector => document.querySelector(selector);
+        const $$ = selector => document.querySelectorAll(selector);
+
+        const themeToggle = $('#theme-toggle');
+        const rootBody = $('body');
+        const videoFileInput = $('#video-file-input');
+        const videoPlayer = $('#video-player');
+        const videoArea = $('#video-area');
+        const videoTitle = $('#video-title');
+        const playlistContainer = $('#playlist-horizontal'); 
+        const videoCountSpan = $('#video-count');
+        const placeholderOverlay = $('#placeholder');
+        const browseButtonOverlay = $('#browse-button-overlay');
+        const emptyMessage = $('#empty-message');
+
+        // Kontrol Kustom Baru
+        const customControls = $('#custom-controls');
+        const playPauseButton = $('#play-pause');
+        const playIcon = $('#play-icon');
+        const pauseIcon = $('#pause-icon');
+        const stopButton = $('#stop-video');
+        const skipBackButton = $('#skip-backward');
+        const skipForwardButton = $('#skip-forward');
+        const fullscreenButton = $('#fullscreen');
+
+
+        // Struktur: [{ name: 'video1.mp4', url: 'blob:...' , watched: false }]
+        let playlist = []; 
+        let currentVideoIndex = -1;
+        
+        // State baru untuk melacak episode mana yang sudah diklik di sesi ini (temporary)
+        let clickedEpisodes = new Set(); 
+
+        // === FUNGSI KONTROL VIDEO KUSTOM ===
+
+        function updatePlayPauseIcon() {
+            if (videoPlayer.paused || videoPlayer.ended) {
+                playIcon.style.display = 'block';
+                pauseIcon.style.display = 'none';
+            } else {
+                playIcon.style.display = 'none';
+                pauseIcon.style.display = 'block';
+            }
+        }
+        
+        function togglePlayPause() {
+            if (videoPlayer.style.display !== 'block' || currentVideoIndex === -1) {
+                // Abaikan jika tidak ada video yang dimuat
+                return;
+            }
+            if (videoPlayer.paused || videoPlayer.ended) {
+                videoPlayer.play().catch(e => console.error("Play failed:", e));
+            } else {
+                videoPlayer.pause();
+            }
+        }
+        
+        function stopVideo() {
+            if (videoPlayer.style.display !== 'block' || currentVideoIndex === -1) {
+                return;
+            }
+            videoPlayer.pause();
+            videoPlayer.currentTime = 0;
+            updatePlayPauseIcon();
+        }
+
+        function skip(seconds) {
+            if (videoPlayer.style.display === 'block' && currentVideoIndex !== -1) {
+                videoPlayer.currentTime += seconds;
+            }
+        }
+
+        function toggleFullscreen() {
+            // Menggunakan area video sebagai elemen yang di-fullscreen agar kontrol video area bisa masuk
+            const element = videoArea; 
+            
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else if (element.requestFullscreen) {
+                element.requestFullscreen();
+            } else if (element.webkitRequestFullscreen) { 
+                element.webkitRequestFullscreen();
+            } else if (element.msRequestFullscreen) { 
+                element.msRequestFullscreen();
+            }
+        }
+
+
+        // === FUNGSI UTAMA ===
+
+        // 1. TEMA (DARK/LIGHT MODE) 
+        function toggleTheme() {
+            const currentTheme = rootBody.getAttribute('data-bs-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            rootBody.setAttribute('data-bs-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcons(newTheme);
+        }
+
+        function updateThemeIcons(theme) {
+            if (theme === 'dark') {
+                $('#sun-icon').style.display = 'none';
+                $('#moon-icon').style.display = 'block';
+                themeToggle.classList.remove('btn-light');
+                themeToggle.classList.add('btn-dark');
+            } else {
+                $('#sun-icon').style.display = 'block';
+                $('#moon-icon').style.display = 'none';
+                themeToggle.classList.remove('btn-dark');
+                themeToggle.classList.add('btn-light');
+            }
+        }
+
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            rootBody.setAttribute('data-bs-theme', savedTheme);
+            updateThemeIcons(savedTheme);
+            rootBody.classList.remove('bg-light', 'bg-dark');
+            rootBody.classList.add(savedTheme === 'light' ? 'bg-light' : 'bg-dark');
+        }
+
+        // 2. LOGIKA UPLOAD VIDEO
+        function handleFileSelection(event) {
+            const files = event.target.files;
+            
+            playlist.forEach(item => URL.revokeObjectURL(item.url));
+            playlist = [];
+            
+            if (files.length > 0) {
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    if (file.type.startsWith('video/')) {
+                        playlist.push({
+                            name: file.name,
+                            url: URL.createObjectURL(file), 
+                            watched: false
+                        });
+                    }
+                }
+                
+                if (playlist.length > 0) {
+                    currentVideoIndex = 0;
+                    renderPlaylist();
+                    loadVideo(currentVideoIndex);
+                } else {
+                    currentVideoIndex = -1;
+                    renderPlaylist();
+                    unloadVideo();
+                }
+            }
+            videoCountSpan.textContent = playlist.length;
+            videoFileInput.value = ''; 
+        }
+
+        function unloadVideo() {
+            videoPlayer.style.display = 'none';
+            videoPlayer.pause();
+            videoPlayer.removeAttribute('src');
+            videoTitle.textContent = "Tidak Ada Video yang Dimuat";
+            placeholderOverlay.style.display = 'flex';
+            customControls.style.display = 'none'; // Sembunyikan kontrol kustom
+        }
+
+        // 3. LOGIKA PEMUTAR VIDEO
+        function loadVideo(index) {
+            if (index < 0 || index >= playlist.length) return;
+
+            const video = playlist[index];
+            currentVideoIndex = index;
+            
+            videoPlayer.src = video.url;
+            videoPlayer.style.display = 'block';
+            customControls.style.display = 'flex'; // Tampilkan kontrol kustom
+            videoTitle.textContent = video.name; 
+            placeholderOverlay.style.display = 'none';
+            
+            // Tandai episode sebagai sudah diklik di sesi ini
+            clickedEpisodes.add(index);
+
+            // Update UI playlist
+            $$('.video-item').forEach((item, i) => {
+                item.classList.remove('active');
+                if (i === index) {
+                    item.classList.add('active');
+                    // Scroll ke item aktif (hanya berlaku jika tidak wrap, tapi tidak masalah untuk dibiarkan)
+                    item.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
+                
+                if (clickedEpisodes.has(i)) {
+                    item.classList.add('clicked-episode');
+                } else {
+                    item.classList.remove('clicked-episode');
+                }
+            });
+
+            updatePlayPauseIcon();
+            // Coba putar otomatis, tangani jika diblokir
+            videoPlayer.play().catch(e => {
+                console.log("Auto-play diblokir. Harap putar secara manual.");
+            });
+        }
+        
+        function markVideoAsWatched(index) {
+            if (index >= 0 && index < playlist.length && !playlist[index].watched) {
+                playlist[index].watched = true;
+            }
+        }
+
+        // 4. LOGIKA RENDERING DAFTAR PUTAR (PLAYLIST) 
+        function renderPlaylist() {
+            playlistContainer.innerHTML = '';
+            if (playlist.length === 0) {
+                emptyMessage.style.display = 'block';
+                return;
+            }
+            emptyMessage.style.display = 'none';
+
+            playlist.forEach((video, index) => {
+                const itemDiv = document.createElement('div');
+                itemDiv.id = `video-item-${index}`;
+                
+                // Menggunakan kelas Bootstrap (btn-outline-secondary)
+                let classes = 'video-item btn btn-outline-secondary';
+                
+                // Terapkan kelas aktif dan klik berdasarkan state sesi
+                if (index === currentVideoIndex) {
+                    classes += ' active';
+                }
+                if (clickedEpisodes.has(index)) {
+                     classes += ' clicked-episode';
+                }
+                
+                itemDiv.className = classes;
+
+                // Konten episode
+                itemDiv.innerHTML = `
+                    <span class="fs-4">${index + 1}</span>
+                `;
+
+                // Tambahkan event listener untuk memuat video saat diklik
+                itemDiv.addEventListener('click', () => loadVideo(index));
+
+                playlistContainer.appendChild(itemDiv);
+            });
+        }
+
+        // === EVENT LISTENERS ===
+
+        // Inisialisasi Tema
+        window.addEventListener('load', loadTheme);
+        themeToggle.addEventListener('click', toggleTheme);
+        
+        // Memicu input file saat tombol overlay diklik
+        browseButtonOverlay.addEventListener('click', (e) => {
+            e.stopPropagation(); // Mencegah click menyebar ke area video
+            videoFileInput.click();
+        });
+
+        // Memicu input file saat area video diklik jika belum ada video
+        videoArea.addEventListener('click', (e) => {
+            if (currentVideoIndex === -1) {
+                 videoFileInput.click();
+            } else {
+                // Jika video ada, area video berfungsi sebagai toggle play/pause
+                togglePlayPause();
+            }
+        });
+
+        // Tangani pemilihan file video
+        videoFileInput.addEventListener('change', handleFileSelection);
+
+        // Tandai video telah ditonton setelah selesai
+        videoPlayer.addEventListener('ended', () => {
+            markVideoAsWatched(currentVideoIndex);
+            
+            // Otomatis pindah ke episode berikutnya jika ada
+            if (currentVideoIndex + 1 < playlist.length) {
+                loadVideo(currentVideoIndex + 1);
+            } else {
+                updatePlayPauseIcon();
+            }
+        });
+        
+        // Sinkronisasi icon Play/Pause
+        videoPlayer.addEventListener('play', updatePlayPauseIcon);
+        videoPlayer.addEventListener('pause', updatePlayPauseIcon);
+
+        // Listeners untuk Kontrol Kustom
+        playPauseButton.addEventListener('click', togglePlayPause);
+        stopButton.addEventListener('click', stopVideo);
+        skipBackButton.addEventListener('click', () => skip(-5)); // Mundur 5 detik
+        skipForwardButton.addEventListener('click', () => skip(5));  // Maju 5 detik
+        fullscreenButton.addEventListener('click', toggleFullscreen);
+
+
+        // Inisialisasi awal UI
+        videoCountSpan.textContent = playlist.length;
+    </script>
+</body>
+</html>
